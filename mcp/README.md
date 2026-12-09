@@ -139,6 +139,8 @@ Each site connection is bound to one verified account using a local identifier h
 
 Refreshes are explicit. Cached material does not update just because an agent searches it. Search results and coverage include the last sync time so the agent can decide when to refresh.
 
+`list_upcoming` reports the Brightspace, Gradescope, Ed and Piazza sync coverage alongside upcoming items. Check announcements and staff discussion posts for changes and announcements that do not appear in the agenda. Use `list_gradescope_assignments` for a full check of published late cutoffs and unlinked courses.
+
 `logout` removes the Brightspace session and its separate browser profile. Use `logout --site ed`, `piazza` or `gradescope` for a particular provider, or `logout --site all` to remove every saved sign-in. Logout **keeps indexed course material**. `disconnect_integration` removes both that platform's cached material and its credentials. To remove all Brightspace material as well, stop companion processes and delete the chosen data directory. Extension storage is separate.
 
 Cookies, the Brightspace XSRF token, the Ed authentication token and the dedicated sign-in profiles are local credentials. The data directory uses owner-only Unix permissions; it is not an encrypted vault. Session files and course caches must stay out of Git and shared folders. Windows users should use a directory protected by their account's access controls. The companion does not collect passwords or expose credentials through MCP tools.

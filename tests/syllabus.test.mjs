@@ -163,7 +163,8 @@ test('full pipeline: download in the Brightspace tab, read the DOCX, extract, ve
   };
 
   const snapshot = snapshotFixture();
-  const record = await processCourse(snapshot, 1600001, { now: new Date('2026-10-13T12:00:00Z') });
+  const now = new Date('2026-10-13T12:00:00Z');
+  const record = await processCourse(snapshot, 1600001, { now });
   assert.equal(record.status, 'done', record.error);
   assert.equal(record.kind, 'docx');
   const download = messages.find((m) => m.type === 'boilerspace-download');
@@ -183,7 +184,7 @@ test('full pipeline: download in the Brightspace tab, read the DOCX, extract, ve
   const syllabi = data.syllabi;
   const midterm = syllabi[1600001].deadlines.find((d) => d.title === 'Midterm exam');
   assert.equal(midterm.matchedItem.key, 'event:41', 'matched to the Brightspace calendar event');
-  assert.deepEqual(pendingReviews(syllabi, {}).map((d) => d.title), ['Final project demo']);
+  assert.deepEqual(pendingReviews(syllabi, {}, now).map((d) => d.title), ['Final project demo']);
 
   const agenda = agendaItems(snapshot, syllabi, {});
   assert.ok(!agenda.some((i) => i.title === 'Final project demo'), 'a contradictory date stays out of the agenda automatically');

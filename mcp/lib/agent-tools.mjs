@@ -63,18 +63,55 @@ export class AgentTools {
           return readQuiz(client, { courseId: quiz.courseId, quizId: quiz.id, le: snapshot.versions.le, dueAt: quiz.dueAt, endAt: quiz.endAt });
         } });
     }
-    const result = await this.tools.run(name, args);
-    if (result?.error) throw new CompanionError('tool-failed', result.error);
     // Citation IDs are scoped to this immutable snapshot, including across refreshes.
+    const tools = this.tools;
     const prefix = this.state.slice(0, 12);
-    const relabel = value => Array.isArray(value) ? value.map(relabel) : value && typeof value === 'object'
-      ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, relabel(item)])) : typeof value === 'string' && /^S\d+$/.test(value) ? `${prefix}-${value}` : value;
-    const sources = this.tools.sources.list.map(source => {
-      if (!source.url?.startsWith('document.html')) return source;
+    const coverage = name === 'list_upcoming' ? this.upcomingCoverage(args.course_id) : undefined;
+    const result = await tools.run(name, args);
+    if (result?.error) throw new CompanionError('tool-failed', result.error);
+    const cited = new Set();
+    const relabel = value => {
+      if (Array.isArray(value)) return value.map(relabel);
+      if (!value || typeof value !== 'object') return value;
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+        if (key !== 'source' || typeof item !== 'string' || !/^S\d+$/.test(item)) return [key, relabel(item)];
+        cited.add(item);
+        return [key, `${prefix}-${item}`];
+      }));
+    };
+    const reply = relabel(Array.isArray(result) ? { items: result } : result);
+    const sources = [...cited].map(id => {
+      const source = tools.sources.get(id);
+      if (!source) return null;
+      const citation = { ...source, id: `${prefix}-${id}` };
+      if (!source.url?.startsWith('document.html')) return citation;
       const topic = snapshot.courses.flatMap(course => courseFiles(snapshot, course.id)).find(topic => topic.key === source.file_key);
-      return { ...source, url: topic?.url ?? null };
-    });
-    return { ...(Array.isArray(result) ? { items: relabel(result) } : relabel(result)), sources: relabel(sources) };
+      return { ...citation, url: topic?.url ?? null };
+    }).filter(Boolean);
+    return { ...reply, ...(coverage ? { coverage } : {}), sources };
+  }
+  upcomingCoverage(courseId) {
+    const { database, integrations } = this.service;
+    const sync = database.get('sync');
+    const { gradescope, discussions } = integrations.status();
+    const inScope = source => courseId === undefined || source.courseId === courseId;
+    return {
+      brightspace: {
+        synced_at: sync?.at ?? null,
+        errors: (sync?.errors ?? []).filter(error => error.courseId == null || inScope(error)),
+      },
+      gradescope: {
+        status: gradescope?.status ?? 'not connected', synced_at: gradescope?.syncedAt ?? null, error: gradescope?.error ?? null,
+        courses: (gradescope?.courses ?? []).filter(inScope).map(course => ({
+          source_id: course.id, brightspace_course_id: course.courseId, synced_at: course.lastSyncedAt ?? null, error: course.error ?? null,
+        })),
+      },
+      discussions: discussions.filter(inScope).map(source => ({
+        source_id: source.id, platform: source.platform, brightspace_course_id: source.courseId, synced_at: source.lastSyncedAt ?? null,
+        history_complete: source.historyComplete === true, import_in_progress: source.importing, status: source.status, error: source.error ?? null,
+      })),
+      note: 'These times describe saved data. Refresh required sources for a current audit. Check Brightspace announcements and read relevant Ed or Piazza staff posts separately. Use list_gradescope_assignments for all published late cutoffs and unlinked courses.',
+    };
   }
   async discoverSyllabus(courseId, { refresh = false } = {}) {
     const { database, session } = this.service;

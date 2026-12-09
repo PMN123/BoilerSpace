@@ -88,16 +88,21 @@ test('authentication failure keeps posts, then a resumed import updates and remo
   } finally { await f.close(); }
 });
 
-test('Gradescope imports only names and dates, keeps late deadlines separate, and joins upcoming work', async () => {
+test('Gradescope imports only names and dates, keeps late deadlines separate, and joins upcoming work', async t => {
+  const now = new Date('2026-10-20T12:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now });
   const f = fixture();
   const account = '<div class="courseList"><div class="courseList--term">Fall 2026</div><div class="courseList--coursesForTerm"><a class="courseBox" href="/courses/19"><span class="courseBox--shortname">CS 250</span><span class="courseBox--name">Architecture</span></a></div></div>';
   const assignments = `<table id="assignments-student-table"><tbody><tr><th><a href="/courses/19/assignments/44">Cache lab</a></th><td class="submissionStatus"><div class="submissionStatus--score">EXCLUDED_SCORE</div>EXCLUDED_SUBMISSION</td><td>
     <time class="submissionTimeChart--dueDate" datetime="2026-10-30 18:00:00 -0400"></time><time aria-label="Late" datetime="2026-11-01 18:00:00 -0400"></time></td></tr></tbody></table>`;
   f.integrations.sessions.gradescope = { fetch: async url => new Response(url.endsWith('/account') ? account : assignments), logout: async () => {} };
   try {
-    assert.equal((await waitJob(f.database, f.service.connectIntegration({ platform: 'gradescope' }).id)).state, 'completed');
     const { callTool, toolRegistry } = await import('../lib/tools.mjs');
     const tools = toolRegistry(f.service);
+    const beforeImport = await callTool(tools, 'list_upcoming', { course_id: 101 });
+    assert.equal(beforeImport.coverage.gradescope.status, 'not connected');
+    assert.deepEqual(beforeImport.coverage.discussions, []);
+    assert.equal((await waitJob(f.database, f.service.connectIntegration({ platform: 'gradescope' }).id)).state, 'completed');
     const result = await callTool(tools, 'list_gradescope_assignments', { course_id: 101 });
     assert.equal(result.items.length, 1);
     assert.equal(result.items[0].title, 'Cache lab');
@@ -105,7 +110,13 @@ test('Gradescope imports only names and dates, keeps late deadlines separate, an
     const saved = f.database.get('gradescope').courses[0].assignments[0];
     assert.notEqual(saved.dueAt, saved.lateDueAt);
     const upcoming = await callTool(tools, 'list_upcoming', { days: 120 });
-    assert.ok(upcoming.items.some(item => item.platform === 'Gradescope' && item.title === 'Cache lab'));
+    const lab = upcoming.items.find(item => item.platform === 'Gradescope' && item.title === 'Cache lab');
+    assert.equal(lab.late_due_display, result.items[0].late_due_display);
+    assert.notEqual(lab.due_display, lab.late_due_display);
+    assert.equal(upcoming.coverage.brightspace.synced_at, now.toISOString());
+    assert.deepEqual(upcoming.coverage.gradescope.courses, [{ source_id: 'gradescope:19', brightspace_course_id: 101, synced_at: now.toISOString(), error: null }]);
+    const otherCourse = await callTool(tools, 'list_upcoming', { course_id: 202 });
+    assert.deepEqual(otherCourse.coverage.gradescope.courses, []);
     await f.integrations.link({ platform: 'gradescope', sourceId: 'gradescope:19', courseId: null });
     const unlinked = await callTool(tools, 'list_gradescope_assignments', {});
     assert.equal(unlinked.items.length, 1); assert.equal(unlinked.courses[0].brightspace_course_id, null);

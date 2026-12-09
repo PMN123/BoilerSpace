@@ -170,10 +170,11 @@ class SourceRegistry {
     this.byKey = new Map();
   }
   add({ key, label, url, file_key, location }) {
-    if (this.byKey.has(key)) return this.byKey.get(key).id;
+    const identity = JSON.stringify([key, url ?? null]);
+    if (this.byKey.has(identity)) return this.byKey.get(identity).id;
     const source = { id: `S${this.list.length + 1}`, key, label, url: url ?? null, ...(file_key ? { file_key, location: pageLocation(location) } : {}) };
     this.list.push(source);
-    this.byKey.set(key, source);
+    this.byKey.set(identity, source);
     return source.id;
   }
   get(id) {
@@ -380,7 +381,7 @@ export function createTools({ snapshot, syllabi = {}, reviews = {}, discussions 
           source: sources.add({ key: item.key, label: `${item.source === 'gradescope' ? 'Gradescope · ' : ''}${item.courseName ?? label(item.courseId)}: ${item.title}`, url: item.url }),
           item_key: item.key,
           course: item.courseName ?? label(item.courseId),
-          ...(item.source === 'gradescope' ? { platform: 'Gradescope' } : {}),
+          ...(item.source === 'gradescope' ? { platform: 'Gradescope', late_due_display: item.lateDueAt ? dueDisplay(item.lateDueAt) : null } : {}),
           title: item.title,
           kind: item.kind,
           due_display: dueDisplay(item.allDay && item.date ? item.date : item.dueAt, { allDay: item.allDay }),
