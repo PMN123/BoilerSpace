@@ -80,6 +80,31 @@ test('a live Gradescope check recognizes bounded statuses and keeps student reco
   } finally { await f.close(); }
 });
 
+test('scores, lateness and submission links are returned only when details are requested', async () => {
+  const f = await fixture();
+  try {
+    const writes = () => f.database.db.prepare('SELECT total_changes() AS count').get().count;
+    const before = writes();
+    const plain = await f.check({ sourceId: course.id });
+    assert.equal(plain.detailsIncluded, false);
+    assert.ok(plain.items.every(item => !['score', 'scoreText', 'lateBy', 'submissionUrl'].some(key => Object.hasOwn(item, key))));
+
+    const detailed = await f.check({ sourceId: course.id, includeDetails: true });
+    assert.equal(detailed.detailsIncluded, true);
+    const graded = detailed.items.find(item => item.key === 'gradescope:41:7');
+    assert.deepEqual(graded.score, { earned: 93.75, possible: 100 });
+    assert.equal(graded.scoreText, '93.75 / 100');
+    assert.equal(graded.lateBy, '1 Hour, 2 Minutes Late');
+    assert.equal(graded.submissionUrl, 'https://www.gradescope.com/courses/41/assignments/7/submissions/987654321');
+    const submitted = detailed.items.find(item => item.key === 'gradescope:41:8');
+    assert.deepEqual([submitted.score, submitted.scoreText, submitted.lateBy, submitted.submissionUrl], [null, null, null, null]);
+    assert.doesNotMatch(JSON.stringify(detailed), /PRIVATE_|<table/);
+    const saved = f.database.get('gradescope');
+    assert.doesNotMatch(JSON.stringify([saved, f.database.sources()]), /93\.75|987654321/);
+    assert.equal(writes(), before, 'detailed checks are not saved either');
+  } finally { await f.close(); }
+});
+
 test('a live Gradescope check narrows by item key or an Eastern normal or late deadline before paginating', async () => {
   const f = await fixture();
   try {

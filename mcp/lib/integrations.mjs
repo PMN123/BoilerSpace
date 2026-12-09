@@ -66,7 +66,7 @@ export class Integrations {
     };
   }
   session(site) { return this.sessions[site] ??= new ProviderSession(this.directory, site); }
-  async checkGradescopeSubmissions({ sourceId, itemKey, dueOn, offset = 0, limit = 30 }) {
+  async checkGradescopeSubmissions({ sourceId, itemKey, dueOn, includeDetails = false, offset = 0, limit = 30 }) {
     const course = this.database.get('gradescope')?.courses.find(source => source.id === sourceId);
     if (!course) throw new CompanionError('course-not-found', 'Choose a Gradescope source_id from list_gradescope_assignments. Run a Gradescope sync if the course is missing.');
 
@@ -76,7 +76,7 @@ export class Integrations {
     try {
       const session = this.session('gradescope');
       const html = await fetchGradescopePage(route, (url, options) => session.fetch(url, options));
-      assignments = parseGradescopeSubmissionStatuses(html, { ...course, url: courseUrl });
+      assignments = parseGradescopeSubmissionStatuses(html, { ...course, url: courseUrl }, { details: includeDetails });
     } catch (error) {
       if (error instanceof CompanionError) throw error;
       if (error.needsReconnect) throw new CompanionError('sign-in-required', 'Run login --site gradescope to renew the companion session.');
@@ -89,7 +89,7 @@ export class Integrations {
     const items = dueOn
       ? selected.filter(item => [item.dueAt, item.lateDueAt].some(date => date && dayKey(date) === dueOn))
       : selected;
-    return { sourceId, courseUrl, checkedAt, total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null,
+    return { sourceId, courseUrl, checkedAt, detailsIncluded: includeDetails, total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null,
       items: items.slice(offset, offset + limit) };
   }
   status() {
