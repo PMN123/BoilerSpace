@@ -8,6 +8,11 @@ export const ORIGIN = 'https://purdue.brightspace.com';
 export const MAX_FILE_BYTES = 200_000_000;
 export const MAX_TEXT_CHARS = 8_000_000;
 
+// Grade details default to off; --include-grades or BOILERSPACE_INCLUDE_GRADES=1 turns them on for every call.
+export function includeGradesByDefault(flag = false, env = process.env.BOILERSPACE_INCLUDE_GRADES) {
+  return flag || /^(?:1|true|yes|on)$/i.test(env ?? '');
+}
+
 export function dataDirectory(value = process.env.BOILERSPACE_DATA_DIR) {
   return path.resolve(value || path.join(process.env.XDG_DATA_HOME || path.join(homedir(), '.local', 'share'), 'boilerspace-companion'));
 }

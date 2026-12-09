@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listGradescopeGrades, readGradescopeFeedback } from '../lib/gradescope-private.mjs';
+import { readGradescopeFeedback } from '../lib/gradescope-private.mjs';
 import { providerRequest } from '../lib/providers.mjs';
 
 const sourceId = 'gradescope:17';
@@ -75,24 +75,6 @@ function fixture({ courseHtml = dashboard, feedbackHtml = viewer(), feedbackStat
   } };
 }
 
-test('Gradescope grades read the student dashboard with bounded results and canonical assignment links', async () => {
-  const { calls, service } = fixture();
-  const result = await listGradescopeGrades(service, { sourceId, offset: 0, limit: 2 });
-  assert.deepEqual(calls, [coursePath]);
-  assert.equal(result.sourceId, sourceId);
-  assert.equal(result.courseUrl, origin + coursePath);
-  assert.ok(Date.parse(result.checkedAt) > 0);
-  assert.equal(result.total, 5);
-  assert.equal(result.nextOffset, 2);
-  assert.deepEqual(result.items.map(item => [item.pointsEarned, item.pointsPossible]), [[0, 10], [12.5, 10]]);
-  assert.equal(result.items[0].url, origin + assignmentPath);
-  const rest = await listGradescopeGrades(service, { sourceId, offset: 2 });
-  assert.deepEqual(rest.items.map(item => [item.pointsEarned, item.pointsPossible]), [[null, null], [null, null], [-1, 22]]);
-  const selected = await listGradescopeGrades(service, { sourceId, itemKey });
-  assert.deepEqual(selected.items.map(item => item.key), [itemKey]);
-  assert.doesNotMatch(JSON.stringify([result, rest, selected]), /2080437\d|\/submissions\//);
-});
-
 test('released feedback returns only selected text fields, visible rubric items and closed instructor responses', async () => {
   const { calls, service } = fixture();
   const result = await readGradescopeFeedback(service, { sourceId, itemKey, limit: 2 });
@@ -129,7 +111,7 @@ test('feedback honors all supported instructor visibility settings and hides unk
 
 test('feedback rejects ungraded and foreign links before opening them, and validates release on the viewer', async () => {
   const { calls, service } = fixture();
-  await assert.rejects(listGradescopeGrades(service, { sourceId: 'gradescope:99' }), { code: 'course-not-found' });
+  await assert.rejects(readGradescopeFeedback(service, { sourceId: 'gradescope:99', itemKey: 'gradescope:99:1' }), { code: 'course-not-found' });
   assert.deepEqual(calls, []);
   await assert.rejects(readGradescopeFeedback(service, { sourceId, itemKey: sourceId + ':33' }), { code: 'feedback-not-released' });
   await assert.rejects(readGradescopeFeedback(service, { sourceId, itemKey: sourceId + ':34' }), { code: 'feedback-not-released' });

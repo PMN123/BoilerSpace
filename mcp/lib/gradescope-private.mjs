@@ -71,13 +71,6 @@ function paginate(items, offset, limit) {
   return { items: items.slice(offset, offset + limit), total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null };
 }
 
-export async function listGradescopeGrades(service, { sourceId, itemKey, offset = 0, limit = 30 }) {
-  const { courseUrl, assignments } = await liveCourse(service, sourceId);
-  const selected = itemKey ? [selectAssignment(assignments, itemKey)] : assignments;
-  return { sourceId, courseUrl, checkedAt: new Date().toISOString(),
-    ...paginate(selected.map(({ href: _href, ...publicGrade }) => publicGrade), offset, limit) };
-}
-
 async function viewFeedback(session, path, assignmentId, submissionId) {
   const res = await session.fetch(GRADESCOPE_ORIGIN + path, {
     gradescopeFeedbackPath: path, headers: { Accept: 'text/html' },
