@@ -74,6 +74,8 @@ The [standalone companion](mcp/README.md) gives local MCP clients and CLI agents
 
 ---
 
+Built by [Luke Merletti](https://github.com/ltmerletti) with co-contributor [Praniil Nagaraj](https://github.com/PMN123).
+
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Screenshot notes](docs/images/README.md)
 
 [GPL-3.0-only](LICENSE) · Copyright © 2026 Luke Merletti · [Third-party notices](THIRD_PARTY_NOTICES.md)
