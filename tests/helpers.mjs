@@ -8,7 +8,7 @@ import { handleGenaiDataRequest } from '../extension/lib/genai-store.js';
 const ORIGIN = 'https://purdue.brightspace.com';
 export const FIXTURES = process.env.BOILERSPACE_FIXTURES_DIR
   ? pathToFileURL(resolve(process.env.BOILERSPACE_FIXTURES_DIR) + sep)
-  : new URL('../../open-source-workbench/repos/Brightspace-Bar/session-capture/tests/fixtures/', import.meta.url);
+  : new URL('../.verify-tmp/Brightspace-Bar/session-capture/tests/fixtures/', import.meta.url);
 const fixture = (name) => JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf8'));
 
 // A small stand-in for the chrome.* APIs the libraries use, so pipelines can run under Node.

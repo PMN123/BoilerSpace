@@ -46,9 +46,17 @@ function seed() {
 
   const cs = snapshot.data[0];
   const calendar = cs.events.map((e) => ({ kind: 'event', id: e.id, title: e.title, dueAt: e.startAt }));
-  const facts = validateExtraction(MODEL_OUTPUT, SYLLABUS_PAGES, { courseId: 1600001, brightspaceItems: [...cs.assignments, ...calendar] });
+  // The fixture's fixed dates pass with the calendar, and past dates are not reviewed.
+  // Keep one future date whose wording disagrees, two weeks out.
+  const demo = new Date(now); demo.setDate(demo.getDate() + 14);
+  const worded = new Date(demo); worded.setDate(worded.getDate() + 1);
+  const demoDate = `${demo.getFullYear()}-${String(demo.getMonth() + 1).padStart(2, '0')}-${String(demo.getDate()).padStart(2, '0')}`;
+  const demoQuote = `Lab demo: ${worded.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} (in lab)`;
+  const pages = [...SYLLABUS_PAGES, { page: SYLLABUS_PAGES.length + 1, label: `page ${SYLLABUS_PAGES.length + 1}`, text: `Schedule update\n${demoQuote}` }];
+  const output = { ...MODEL_OUTPUT, deadlines: [...MODEL_OUTPUT.deadlines, { title: 'Lab demo', kind: 'presentation', date: demoDate, time: null, quote: demoQuote }] };
+  const facts = validateExtraction(output, pages, { courseId: 1600001, brightspaceItems: [...cs.assignments, ...calendar] });
   const syllabi = {
-    1600001: { status: 'done', courseId: 1600001, topicId: 77, updatedAt: '2026-08-20T00:00:00.000Z', title: 'CS 25200 Syllabus Fall 2026.pdf', url: 'https://purdue.brightspace.com/c/77', kind: 'pdf', pages: SYLLABUS_PAGES, extractedAt: now.toISOString(), ...facts },
+    1600001: { status: 'done', courseId: 1600001, topicId: 77, updatedAt: '2026-08-20T00:00:00.000Z', title: 'CS 25200 Syllabus Fall 2026.pdf', url: 'https://purdue.brightspace.com/c/77', kind: 'pdf', pages, extractedAt: now.toISOString(), ...facts },
     1600002: { status: 'none', courseId: 1600002, checkedAt: now.toISOString() },
   };
   return {
