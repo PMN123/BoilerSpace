@@ -80,6 +80,7 @@ The `exam-review` MCP prompt provides that workflow. The tools let an agent chec
 | Follow long operations | `job_status`, `cancel_job`, `resume_job` |
 | Retrieve evidence | `search_course_material`, `read_document`, `research_context` |
 | Read assignments and dates | `list_items`, `get_item`, `list_upcoming`, `list_gradescope_assignments` |
+| Verify Gradescope submission status | `check_gradescope_submissions` |
 | Read course news | `list_announcements` |
 | Read discussions and replies | `list_discussions`, `read_discussion` |
 | Read file text and page images | `list_course_files`, `read_course_file` |
@@ -158,6 +159,8 @@ Each site connection is bound to one verified account using a local identifier h
 Refreshes are explicit. Cached material does not update just because an agent searches it. Search results and coverage include the last sync time so the agent can decide when to refresh.
 
 `list_upcoming` reports the Brightspace, Gradescope, Ed and Piazza sync coverage alongside upcoming items. Check announcements and staff discussion posts for changes and announcements that do not appear in the agenda. Use `list_gradescope_assignments` for a full check of published late cutoffs and unlinked courses.
+
+For a due-work check, refresh Brightspace and Gradescope first. Take a `source_id` from `list_gradescope_assignments` and pass it as `sourceId` to `check_gradescope_submissions`. Pass `dueOn` as a date in Eastern time to match either the normal deadline or late cutoff, or pass an assignment's `item_key` as `itemKey` to check one row. The result includes the live check time and source links. The dashboard can show `submitted`, `unsubmitted`, or a posted grade (`graded`). An unrecognized indicator is `unknown`. A late flag reports what the dashboard displays. Open the course or assignment for an exact submission receipt or grading details.
 
 A quick cached lookup is fine when it directly answers the question and the agent reports its freshness. If the answer is missing, uncertain or needs current verification, the agent should use a live read or refresh. When a tool or job reports `sign-in-required`, the agent should stop and ask you to sign in, rather than keep searching old caches, local database files or unrelated public pages. From `mcp/`, run `node cli.mjs login`, or add `--site ed`, `piazza` or `gradescope` for that provider. Use the same `--data-dir` as your MCP connection. Complete sign-in in the dedicated browser, then have the agent retry the read or resume the failed job. Further cache searches after a login failure should be your explicit choice to work offline.
 

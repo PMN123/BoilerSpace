@@ -84,6 +84,8 @@ Explicit PDF/slide image reads render or extract images locally and return them 
 
 `logout` removes the selected site's saved session and dedicated browser profile but retains indexed material, downloaded originals and the hashed account binding. Use `--site all` to remove every saved sign-in. `disconnect_integration` removes that outside platform's saved material and credentials. To delete the index and all companion credentials, stop its processes and remove its data directory. Extension clearing controls do not affect the companion, and companion logout does not sign you out of your personal browser. Keep this directory, test profiles and live reports out of version control and shared folders.
 
+An explicit companion `check_gradescope_submissions` call reads a single connected course's student assignment dashboard using the same allowed URL as a deadline sync. It returns a submission state, an optional late indicator as displayed by Gradescope, and when the dashboard was checked. It does not return score values, receipt timestamps, submission identifiers, submitted work, or feedback. The companion does not save the check or include it in background sync, search, or the extension.
+
 ## Delete local data
 
 Use **Settings → Advanced → Clear local data** to clear BoilerSpace's extension storage in the current browser profile. This also removes its saved model connections and API keys. Exported files, test profiles, and data already sent to Purdue or another model provider are not removed by that control. Clearing extension storage does not sign you out of Purdue websites.
