@@ -38,7 +38,7 @@ git -C .verify-tmp/Brightspace-Bar checkout 78290ad6d6a7a30ce381042bbd1572c41fdf
 BOILERSPACE_FIXTURES_DIR=.verify-tmp/Brightspace-Bar/session-capture/tests/fixtures npm test
 ```
 
-`BOILERSPACE_FIXTURES_DIR` accepts a relative or absolute directory. Without it, the current test harness falls back to the original sibling checkout at `../open-source-workbench/repos/Brightspace-Bar/session-capture/tests/fixtures/`.
+`BOILERSPACE_FIXTURES_DIR` accepts a relative or absolute directory. Without it, the tests use the checkout at `.verify-tmp/Brightspace-Bar/session-capture/tests/fixtures/`, so `npm test` works after the clone above.
 
 The unit suite does not need Purdue credentials or make live model requests.
 
