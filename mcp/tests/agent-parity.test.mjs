@@ -27,14 +27,23 @@ test('every extension agent tool is exposed by the standalone, with working file
     assert.ok(opened.sources.every(source => source.url.startsWith('https://purdue.brightspace.com/')));
     const items = await callTool(registry, 'list_items', { course_id: 101, when: 'all' });
     assert.equal(items.items.length, 1);
+    assert.equal(items.items[0].source, items.sources[0].id);
+    const otherItems = await callTool(registry, 'list_items', { course_id: 202, when: 'all' });
+    assert.deepEqual(otherItems.sources.map(source => source.url), ['https://purdue.brightspace.com/d2l/assignment/202']);
+    assert.equal(otherItems.items[0].source, otherItems.sources[0].id);
+    assert.notEqual(otherItems.items[0].source, items.items[0].source);
+    const emptyNews = await callTool(registry, 'list_announcements', { course_id: 202 });
+    assert.deepEqual(emptyNews.sources, []);
     const detail = await callTool(registry, 'get_item', { item_key: items.items[0].item_key, course_id: 101 });
     assert.match(detail.instructions, /orbit.txt/);
     const news = await callTool(registry, 'list_announcements', { course_id: 101 });
     assert.match(JSON.stringify(news), /room 101/);
+    assert.deepEqual(news.sources.map(source => source.url), ['https://purdue.brightspace.com/news/3']);
   } finally { await service.close(); db.close(); }
 });
 
-test('the agent can save quote-verified syllabus facts, use its dates, and invalidate them when the source changes', async () => {
+test('the agent can save quote-verified syllabus facts, use its dates, and invalidate them when the source changes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T12:00:00Z') });
   const db = new CourseDatabase(':memory:'); const snapshot = seed(db);
   const id = 'file:101:7';
   db.savePages(id, db.source(id).revision, [{ label: 'page 1', text: 'AI may be used to study. The project is due November 10, 2026 at 6:00 PM.' }]);

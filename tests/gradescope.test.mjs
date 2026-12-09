@@ -58,6 +58,13 @@ test('missing tables fail rather than silently replacing saved data with an empt
   assert.deepEqual(parseGradescopeAssignments('<table id="assignments-student-table"><tbody><tr><td class="dataTables_empty">No assignments</td></tr></tbody></table>', course), []);
 });
 
+test('course discovery checks every Gradescope dashboard list for the current term', () => {
+  const pinned = `<div class="courseList"><div class="courseList--term">Summer 2026</div><div class="courseList--coursesForTerm">
+    <a class="courseBox" href="/courses/18"><h3 class="courseBox--shortname">Pinned course</h3></a></div></div>`;
+  const current = parseGradescopeCourses(pinned + account).filter(entry => currentGradescopeCourse(entry, [], NOW));
+  assert.deepEqual(current.map(entry => entry.id), ['gradescope:20', 'gradescope:21']);
+});
+
 test('course matching uses codes, preserves overrides and limits term imports', () => {
   assert.equal(course.courseId, 1600001);
   const manual = { ...course, courseId: null, linkOrigin: 'manual' };

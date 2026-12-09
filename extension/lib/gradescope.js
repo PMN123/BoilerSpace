@@ -24,9 +24,8 @@ export function gradescopeDate(value) {
 
 export function parseGradescopeCourses(html) {
   const doc = documentFromHtml(html);
-  const list = doc.querySelector('.courseList');
-  if (!list) throw new Error('Gradescope did not return the course list. Sign in to Gradescope and reconnect.');
-  return [...list.querySelectorAll('a.courseBox[href]')].flatMap(anchor => {
+  if (!doc.querySelector('.courseList')) throw new Error('Gradescope did not return the course list. Sign in to Gradescope and reconnect.');
+  return [...doc.querySelectorAll('.courseList a.courseBox[href]')].flatMap(anchor => {
     const id = /^\/courses\/(\d+)\/?$/.exec(anchor.getAttribute('href'))?.[1];
     if (!id) return [];
     const name = text(anchor.querySelector('.courseBox--shortname'));
