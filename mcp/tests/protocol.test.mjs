@@ -32,6 +32,7 @@ test('a real MCP client uses the CLI subprocess, strict schemas, evidence, resou
     assert.match(client.getInstructions(), /ask the user to sign in instead of digging through other caches/i);
     const tools = await client.listTools();
     assert.equal(tools.tools.length, 29);
+    assert.ok(!tools.tools.some(tool => ['list_brightspace_grades', 'list_gradescope_grades', 'read_gradescope_feedback'].includes(tool.name)));
     assert.equal(tools.tools.find(tool => tool.name === 'disconnect_integration').annotations.destructiveHint, true);
     assert.equal(tools.tools.find(tool => tool.name === 'read_quiz').annotations.openWorldHint, true);
     assert.equal(tools.tools.find(tool => tool.name === 'read_document').annotations.readOnlyHint, true);
@@ -65,4 +66,23 @@ test('a real MCP client uses the CLI subprocess, strict schemas, evidence, resou
     assert.ok(!JSON.stringify([courses, page, resource]).includes('session.json'));
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
   assert.ok(!/Unhandled|Error:/.test(stderr), stderr);
+});
+
+test('private grade and feedback tools are exposed by an explicit CLI opt-in', { timeout: 15000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'boilerspace-grade-protocol-'));
+  const client = new Client({ name: 'private-grade-fixture', version: '1.0' });
+  const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../cli.mjs', import.meta.url)), 'serve', '--data-dir', directory, '--enable-private-grades'], stderr: 'pipe' });
+  try {
+    await client.connect(transport);
+    const { tools } = await client.listTools();
+    for (const name of ['list_brightspace_grades', 'list_gradescope_grades', 'read_gradescope_feedback']) {
+      const tool = tools.find(tool => tool.name === name);
+      assert.equal(tool?.annotations.readOnlyHint, true, name);
+      assert.equal(tool.annotations.openWorldHint, true, name);
+    }
+    assert.match(client.getInstructions(), /only when the user asks for their grades or feedback/);
+    const injection = await client.callTool({ name: 'read_gradescope_feedback', arguments: { sourceId: 'gradescope:123', itemKey: 'gradescope:123:7', url: 'https://example.invalid/private' } });
+    assert.equal(injection.isError, true);
+    assert.match(injection.content[0].text, /Unrecognized key: "url"/);
+  } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
 });

@@ -64,6 +64,14 @@ Client configuration formats differ. The important settings are the command, arg
 
 Each client must run on a machine that can access the repository and the saved companion data. This command does not expose your local index to a remote web client.
 
+### Enable private grade and feedback tools
+
+Add `--enable-private-grades` after `serve` in your MCP client configuration to expose live, read-only tools for your posted Brightspace grades, Gradescope scores, and released Gradescope feedback. The CLI accepts the same flag with `tools` and `call`. Use it with a client you trust to handle personal grades and feedback. The companion returns that data to the client for the current tool call. [Privacy](../PRIVACY.md#standalone-companion)
+
+- `list_brightspace_grades` uses a `courseId` from `list_courses`. It reports posted grades and any final grade explicitly released by the API or shown in the student gradebook.
+- `list_gradescope_grades` uses a Gradescope `source_id` from `list_gradescope_assignments` as `sourceId`. Use `itemKey` to look up one assignment.
+- `read_gradescope_feedback` uses the grade result's course `sourceId` and the item's `key` as `itemKey`. It reads released question scores, visible rubric items, text annotations, and completed staff regrade responses when available. Open Gradescope to view scanned pages, drawings, and other visual markup.
+
 ## Use it
 
 Ask your agent something that requires reading the material:
@@ -130,7 +138,7 @@ PDFs retain page locations. Modern Word and PowerPoint files, RTF, HTML, plain t
 
 Ed and Piazza use the extension's full-history reader and normalizers. Imports retain public post text, available replies, instructor/student roles, endorsements, timestamps and original thread links. They checkpoint their cursor and version map, detect repeated pages, keep earlier posts after a failed request, and remove withdrawn posts after a completed sweep. An import can take several minutes, especially on Piazza. Inspect its job and `history_complete` before treating search as comprehensive. Attachments and discussion images stay on the original sites, as in the extension.
 
-Gradescope uses the same parser as the extension. It imports current-term course links, assignment names and published release, normal due and late due dates. It removes score and submission-status elements before extracting those fields. It does not open submissions or grading feedback, read scores, or infer missing dates.
+The Gradescope background import uses the extension parser. It stores current-term course links, assignment names and published release, normal due and late due dates after stripping score and submission-status elements. Private grade and feedback reads are explicit requests through the optional companion tools.
 
 `read_quiz` uses the extension's completion gate. It can read released question text from a finished attempt or a closed quiz. Only question text and displayed choices are returned; scores, selected student answers, correctness flags and answer keys are excluded. An open quiz without a finished attempt remains hidden.
 

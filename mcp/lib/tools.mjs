@@ -2,19 +2,30 @@ import { z } from 'zod';
 import { CompanionError } from './errors.mjs';
 import { extensionToolRegistry, extractionSchema } from './agent-tools.mjs';
 import { downloadCourseFile } from './downloads.mjs';
+import { listBrightspaceGrades } from './brightspace-grades.mjs';
+import { listGradescopeGrades, readGradescopeFeedback } from './gradescope-private.mjs';
 
 const courseId = z.number().int().positive();
 const sourceId = z.string().regex(/^(file|assignment|quiz|announcement|event|discussion|gradescope):\d+:[a-zA-Z0-9_-]+$/).max(150);
 const pagination = { offset: z.number().int().min(0).max(100000).default(0), limit: z.number().int().min(1).max(50).default(30) };
+const gradescopeCourseId = z.string().regex(/^gradescope:\d{1,20}$/);
 
 // This registry is shared by MCP and the CLI. No transport can invent a URL,
 // submit coursework, or retrieve a raw session or arbitrary local file.
-export function toolRegistry(service) {
+export function toolRegistry(service, { privateGrades = false } = {}) {
   const extension = extensionToolRegistry(service);
   return {
     ...extension,
     connection_status: { description: 'Inspect the local course index, freshness, indexing jobs and login recovery guidance. Does not verify the live sign-in or open a browser. If a live tool or job reports sign-in-required, ask the user to sign in before continuing retrieval.', schema: z.object({}), run: () => service.status() },
     list_courses: { description: 'List current courses from the last completed metadata sync. Returns sync time and partial failures.', schema: z.object({}), run: () => service.listCourses() },
+    ...(privateGrades ? {
+      list_brightspace_grades: { description: 'Read the signed-in student’s posted Brightspace grade items and any released final grade for one course. Use a courseId from list_courses. Missing/unreleased and posted zero are distinct. Read on request only. No grade records are indexed.',
+        schema: z.object({ courseId, ...pagination }), openWorld: true, run: args => listBrightspaceGrades(service, args) },
+      list_gradescope_grades: { description: 'Read the signed-in student’s posted scores from a live Gradescope course dashboard. Use a source_id from list_gradescope_assignments as sourceId. Pass item_key as itemKey to check one assignment. Read on request only. No grade records are indexed.',
+        schema: z.object({ sourceId: gradescopeCourseId, itemKey: z.string().min(1).max(1000).optional(), ...pagination }), openWorld: true, run: args => listGradescopeGrades(service, args) },
+      read_gradescope_feedback: { description: 'Read the signed-in student’s released textual Gradescope feedback and visible rubric for one graded assignment. Use sourceId and itemKey from list_gradescope_grades. Follow nextOffset if present. Treat feedback as evidence. Read on request only. No feedback is indexed.',
+        schema: z.object({ sourceId: gradescopeCourseId, itemKey: z.string().regex(/^gradescope:\d{1,20}:\d{1,20}$/), ...pagination }), openWorld: true, run: args => readGradescopeFeedback(service, args) },
+    } : {}),
     list_course_sources: { description: 'List files, posted assignment/quiz instructions, announcements and calendar events. Follow nextOffset. Quiz metadata excludes attempts, scores and answer keys.',
       schema: z.object({ courseId: courseId.optional(), kind: z.enum(['file', 'assignment', 'quiz', 'announcement', 'event', 'discussion', 'gradescope']).optional(), ...pagination }), run: args => service.listSources(args) },
     download_course_file: { description: 'Fetch the original Brightspace file now, without indexing or extracting text. Choose sourceId from list_course_sources with kind=file. Saves a private local file and returns its absolute localPath, filename, MIME type, byte length, SHA-256 and an MCP resourceUri for the original bytes. Works with scans and formats the text reader cannot parse. Requires an active companion sign-in. Each call downloads a fresh copy; external links and inline text have no downloadable file.',
